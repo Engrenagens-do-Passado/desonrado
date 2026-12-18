@@ -1,0 +1,43 @@
+using System.Buffers.Binary;
+using System.Text.Json;
+using OpeningEvidence;
+using helengine.demake.unreal3;
+
+if(args.Length!=1||Directory.Exists(args[0]))throw new ArgumentException("Provide a new synthetic test directory.");
+Directory.CreateDirectory(args[0]);int count=0;
+void Check(bool value){if(!value)throw new Exception("Assertion failed: "+count);count++;}
+void Reject(Action action){bool rejected=false;try{action();}catch(InvalidDataException){rejected=true;}Check(rejected);}
+Check(Evidence.Matches("Game/L_Start_P.upk",["Game/L_Start_*.upk"]));
+Check(!Evidence.Matches("Game/L_End_P.upk",["Game/L_Start_*.upk"]));
+Reject(()=>Evidence.Resolve(args[0],"../outside"));
+Reject(()=>Evidence.Resolve(args[0],"C:/outside"));
+string ini=Path.Combine(args[0],"sample.ini");
+File.WriteAllText(ini,"[Synthetic]\n;Map=ignored\nMap=Boot\n.m_MissionsGame=(MissionNumber=-1,Maps=(\"L_Start_P\"))\n");
+var hits=Evidence.Config(ini,"sample.ini",["Map=","m_MissionsGame="]);
+Check(hits.Length==2&&hits[0].Line==3&&hits[1].Line==4&&hits[0].Section=="[Synthetic]");
+Check(hits[0].Sha256==PackageFiles.Digest(ini));
+Check(Evidence.Config(ini,"sample.ini",["absent"]).Length==0);
+byte[] bytes=new byte[8];BinaryPrimitives.WriteUInt32LittleEndian(bytes,PackageVersion.Tag);BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4),(30u<<16)|801u);
+string hash=PackageTable.Hash(bytes);
+using var receipt=JsonDocument.Parse(JsonSerializer.Serialize(new{bytes=8,tablesRead=1,proof=new{Sha256=hash}}));
+var rules=new Rules([],[],[],801,30);Evidence.ValidateReceipt(receipt.RootElement,bytes,rules);Check(true);
+var changed=(byte[])bytes.Clone();changed[7]=1;Reject(()=>Evidence.ValidateReceipt(receipt.RootElement,changed,rules));
+Reject(()=>Evidence.ValidateReceipt(receipt.RootElement,bytes,rules with{Version=800}));
+using var missing=JsonDocument.Parse("{\"bytes\":8,\"tablesRead\":0,\"proof\":null}");Reject(()=>Evidence.ValidateReceipt(missing.RootElement,bytes,rules));
+var table=new PackageTable("Synthetic.upk",hash,8,hash,[new(-1,"Package","Shared",0,"Core")], [new(1,"Sequence","Main",0,-1,0,0,0,8,12,hash),new(2,"SeqAct_Delay","Wait",1,-1,0,0,0,20,12,hash),new(3,"StaticMesh","Prop",0,-1,0,0,0,32,12,hash)]);
+var described=Evidence.Describe(table,new(801,30,false));
+Check(described.EventCandidates.Length==2&&described.EventCandidates[1].ObjectPath=="Synthetic.Main.Wait");
+Check(described.ImportedPackages.SequenceEqual(["Shared"]));
+Check(described.Classes["StaticMesh"]==1);
+Check(!Evidence.IsEventCandidate("ParticleSystem"));
+string root=Path.Combine(args[0],"installation");Directory.CreateDirectory(root);
+string receiptFile=Path.Combine(args[0],"receipt.jsonl"),rulesFile=Path.Combine(args[0],"rules.json"),outFile=Path.Combine(args[0],"empty-report.json");
+File.WriteAllText(receiptFile,"");File.WriteAllText(rulesFile,JsonSerializer.Serialize(rules with{PackagePatterns=["*.upk"]}));
+Check(Evidence.Run(root,receiptFile,rulesFile,outFile)==3);
+using(var report=JsonDocument.Parse(File.ReadAllText(outFile)))Check(report.RootElement.GetProperty("missingPatterns").GetArrayLength()==1&&!report.RootElement.GetProperty("coverage").GetProperty("allSelectedPackagesVerified").GetBoolean());
+File.WriteAllBytes(Path.Combine(root,"Invalid.upk"),bytes);
+File.WriteAllText(receiptFile,JsonSerializer.Serialize(new{file="Invalid.upk",bytes=8,tablesRead=0,proof=(object?)null})+"\n");
+string badReport=Path.Combine(args[0],"rejected-report.json");Check(Evidence.Run(root,receiptFile,rulesFile,badReport)==1);
+using(var report=JsonDocument.Parse(File.ReadAllText(badReport)))Check(report.RootElement.GetProperty("failures").GetArrayLength()==1&&report.RootElement.GetProperty("read").GetInt32()==0);
+bool overwriteRejected=false;try{Evidence.Run(root,receiptFile,rulesFile,badReport);}catch(IOException){overwriteRejected=true;}Check(overwriteRejected);
+Console.WriteLine($"PASS {count} synthetic assertions; no game content used.");

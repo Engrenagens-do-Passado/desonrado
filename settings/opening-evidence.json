@@ -1,0 +1,7 @@
+{
+  "packagePatterns": ["DishonoredGame/CookedPCConsole/DishonoredGameFull_P.upk", "DishonoredGame/CookedPCConsole/Dishonored_MainMenu.upk", "DishonoredGame/CookedPCConsole/L_Tower_*.upk", "DishonoredGame/CookedPCConsole/L_Prison_*.upk", "DishonoredGame/CookedPCConsole/L_PrsnSewer_*.upk"],
+  "configFiles": ["DishonoredGame/Config/DefaultEngine.ini", "DishonoredGame/Config/DefaultGame.ini", "DishonoredGame/Config/DefaultConversation.ini", "DishonoredGame/Config/DefaultUI.ini"],
+  "configTerms": ["Map=", "LocalMap=", "TransitionMap=", "m_MissionsGame=", "L_Tower_P", "L_Prison_P", "L_PrsnSewer_P", "Intro="],
+  "version": 801,
+  "licensee": 30
+}

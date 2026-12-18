@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "id": "dishonored",
+      "name": "Dishonored",
+      "relativeRoot": null,
+      "appId": 205100,
+      "expectedExtensions": [
+        ".upk",
+        ".umap",
+        ".u"
+      ],
+      "bulkExtensions": [
+        ".tfc"
+      ],
+      "expectedRevisions": [
+        {
+          "version": 801,
+          "licensee": 30,
+          "byteOrder": "LE"
+        }
+      ]
+    }
+  ]
+}
